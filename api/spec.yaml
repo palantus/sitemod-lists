@@ -1,0 +1,215 @@
+paths:
+  /lists:
+    get:
+      tags: [Lists]
+      summary: List accessible lists
+      responses:
+        '200': {description: List summaries, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/ListsListSummary'}}}}}
+    post:
+      tags: [Lists]
+      summary: Create a list
+      description: Requires lists.edit permission and a non-guest user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {title: {type: string}}}
+      responses:
+        '200': {description: Created list}
+  /lists/main:
+    get:
+      tags: [Lists]
+      summary: List main lists
+      responses:
+        '200': {description: Main list summaries including caller rights}
+  /lists/export:
+    get:
+      tags: [Lists]
+      summary: Export accessible lists
+      responses:
+        '200': {description: Full list objects for export}
+  /lists/import:
+    post:
+      tags: [Lists]
+      summary: Import lists
+      description: Requires lists.edit permission. Supports legacy bucket import or JSON list import.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {type: {type: string, enum: [legacy, json]}, bucketId: {type: string}, title: {type: string}, json: {type: string}}}
+      responses:
+        '200': {description: Import result}
+        '404': {description: Legacy bucket not found or unavailable}
+        '501': {description: Invalid JSON import}
+  /lists/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/listsId'}
+    get:
+      tags: [Lists]
+      summary: Get a list
+      responses:
+        '200': {description: List object}
+        '404': {description: List not found}
+    patch:
+      tags: [Lists]
+      summary: Update list properties
+      description: Requires lists.edit permission; only the owner may update these properties.
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {title: {type: string}, color: {type: string, nullable: true}, archived: {type: boolean}, keepSorted: {type: boolean}, subList: {type: boolean}}}
+      responses:
+        '200': {description: Updated list object}
+        '403': {description: Caller is not the list owner}
+        '404': {description: List not found}
+    delete:
+      tags: [Lists]
+      summary: Delete a list
+      description: Requires lists.edit permission and a non-guest user.
+      responses:
+        '200': {description: true}
+        '404': {description: List not found}
+  /lists/{id}/items:
+    parameters:
+      - {$ref: '#/components/parameters/listsId'}
+    post:
+      tags: [Lists]
+      summary: Add an item to a list
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {type: {type: string}, text: {type: string}, refType: {type: string}, refValue: {type: string}}}
+      responses:
+        '200': {description: Created item}
+        '404': {description: List not found}
+  /lists/{id}/deletechecked:
+    post:
+      tags: [Lists]
+      parameters:
+        - {$ref: '#/components/parameters/listsId'}
+      summary: Delete checked items
+      responses:
+        '200': {description: true}
+        '404': {description: List not found}
+  /lists/{id}/clearchecked:
+    post:
+      tags: [Lists]
+      parameters:
+        - {$ref: '#/components/parameters/listsId'}
+      summary: Clear checked state from items
+      responses:
+        '200': {description: true}
+        '404': {description: List not found}
+  /lists/{id}/items/{item}:
+    parameters:
+      - {$ref: '#/components/parameters/listsId'}
+      - {$ref: '#/components/parameters/listsItem'}
+    get:
+      tags: [Lists]
+      summary: Get a full list item
+      responses:
+        '200': {description: Full item object}
+        '404': {description: List or item not found}
+    patch:
+      tags: [Lists]
+      summary: Update an item or its ordering
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {text: {type: string}, checked: {type: boolean}, refType: {type: string}, refValue: {type: string}, moveBefore: {type: number}, moveAfter: {type: number}}}
+      responses:
+        '200': {description: Updated item object}
+        '404': {description: List or item not found}
+    delete:
+      tags: [Lists]
+      summary: Delete a list item
+      responses:
+        '200': {description: true}
+        '404': {description: List or item not found}
+  /listview:
+    get:
+      tags: [Lists]
+      summary: List accessible list views
+      responses:
+        '200': {description: List view summaries}
+    post:
+      tags: [Lists]
+      summary: Create a list view
+      description: Requires lists.edit permission and a non-guest user.
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {title: {type: string}}}
+      responses:
+        '200': {description: Created list view}
+  /listview/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/listsViewId'}
+    get:
+      tags: [Lists]
+      summary: Get a list view
+      responses:
+        '200': {description: List view object}
+        '401': {description: Caller cannot access this view}
+        '404': {description: View not found}
+    patch:
+      tags: [Lists]
+      summary: Update list view title
+      description: Requires lists.edit permission and a non-guest user.
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {title: {type: string}}}
+      responses:
+        '200': {description: Updated view object}
+        '401': {description: Caller cannot access this view}
+        '404': {description: View not found}
+    delete:
+      tags: [Lists]
+      summary: Delete a list view
+      description: Requires lists.edit permission and a non-guest user.
+      responses:
+        '200': {description: true}
+        '401': {description: Caller cannot access this view}
+        '404': {description: View not found}
+  /listview/{id}/lists:
+    post:
+      tags: [Lists]
+      parameters:
+        - {$ref: '#/components/parameters/listsViewId'}
+      summary: Add a list to a view
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [listId], properties: {listId: {type: string}}}
+      responses:
+        '200': {description: {success: true}}
+        '401': {description: Caller cannot access the view}
+        '404': {description: View or list not found}
+  /listview/{id}/lists/{list}:
+    delete:
+      tags: [Lists]
+      parameters:
+        - {$ref: '#/components/parameters/listsViewId'}
+        - {in: path, name: list, required: true, schema: {type: string}}
+      summary: Remove a list from a view
+      responses:
+        '200': {description: {success: true}}
+        '401': {description: Caller cannot access the view}
+        '404': {description: View or list not found}
+components:
+  parameters:
+    listsId: {in: path, name: id, required: true, schema: {type: string}}
+    listsItem: {in: path, name: item, required: true, schema: {type: string}}
+    listsViewId: {in: path, name: id, required: true, schema: {type: string}}
+  schemas:
+    ListsListSummary:
+      type: object
+      properties:
+        id: {type: string}
+        title: {type: string}
+        subList: {type: boolean}
+        archived: {type: boolean}
