@@ -13,21 +13,26 @@ import "../../components/dropdown-menu.mjs"
 const template = document.createElement('template');
 template.innerHTML = `
   <style>
+    #container{position:relative;}
     #container:not(.noframe){
-      padding: 5px;
-      border: 1px solid gray;
-      border-radius: 5px;
-      box-shadow: 2px 2px 5px #777;
-      background: rgba(255, 255, 255, 0.9);
-      color: black;
+      padding: 14px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-card);
+      background: var(--surface);
+      color: var(--text-primary);
       min-width: 130px;
+      overflow-wrap: anywhere;
+      transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
     }
+    #container:not(.noframe):hover{border-color: rgba(255,255,255,.2); box-shadow: 0 14px 34px rgba(0,0,0,.26);}
     .hidden{display: none;}
 
     #title-main{
-      font-size: 120%;
-      margin-top: 0px;
-      margin-bottom: 5px;
+      display: block;
+      font-size: 1rem;
+      font-weight: 600;
+      margin: 0 30px 8px 0;
     }
 
     #body{
@@ -42,12 +47,6 @@ template.innerHTML = `
     .item table{border-collapse: collapse;width: 100%;}
     .item table td:first-child{width: 21px;}
 
-    #bottombar{
-      margin-top: 5px;
-      display: flex;
-      gap: 10px;
-      position: relative;
-    }
 
     .link {
       background: none;
@@ -97,8 +96,8 @@ template.innerHTML = `
     
     .information-grid {
       display: grid;
-      grid-template-columns: repeat(2, max-content);
-      gap: 2rem;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
     }
     
     .dropdown-links {
@@ -106,6 +105,13 @@ template.innerHTML = `
       flex-direction: column;
       gap: .25rem;
     }
+
+    .card-icon-button{position:absolute;top:7px;display:grid;place-items:center;width:32px;height:32px;border:1px solid transparent;border-radius:var(--radius-sm);background:transparent;color:var(--text-secondary);font-size:1.15rem;line-height:1;cursor:pointer}
+    .card-icon-button:hover{border-color:var(--border-subtle);background:var(--surface-hover);color:var(--text-primary)}
+    #options-button{right:7px}
+    #add{right:39px;font-size:1.45rem}
+    #reset-color{min-height:34px;padding:5px 10px}
+    @media(max-width:520px){.information-grid{grid-template-columns:1fr;gap:1rem}}
 
     .dropdown-heading{
       margin-bottom: 5px;
@@ -128,18 +134,15 @@ template.innerHTML = `
     }
     .item table td:first-child{vertical-align: top;}
 
-    #add{cursor: pointer; pointer-events: auto; background-image: url("/img/plus.png"); display: inline-block; width: 17px; height: 17px;background-size: cover;margin-left: 4px;}
     acl-component{margin-top: 5px; position: relative;}
   </style>
   <div id="container">
     <field-ref id="title-main"></field-ref>
+    <button id="add" class="card-icon-button" type="button" aria-label="Add item" title="Add item">+</button>
+    <button id="options-button" class="card-icon-button" type="button" aria-haspopup="dialog" aria-label="List options" title="List options">&#9881;</button>
     <div id="body"></div>
-    <div id="bottombar">
-      <div id="add" title="Add item"></div>
-      
-      <dropdown-menu-component class="options" title="Options" width="300px">
-        <span slot="label" tabindex="0">&vellip;</span>
-        <div slot="content" class="information-grid">
+    <dialog-component title="List options" id="options-dialog">
+        <div class="information-grid">
           <div>
             <div class="dropdown-heading">Title and access</div>
             <div class="dropdown-links">
@@ -151,14 +154,7 @@ template.innerHTML = `
             <div class="dropdown-heading">Color</div>
             <div class="dropdown-links">
               <input id="color" type="color"></input>
-            </div>
-          </div>
-          <div>
-            <div class="dropdown-heading">Actions</div>
-            <div class="dropdown-links">
-              <button id="clearchecked" title="Clear checked items">Clear checked</button>
-              <button id="deletechecked" title="Delete checked items">Delete checked</button>
-              <button id="delete" title="Delete list">Delete list</button>
+              <button id="reset-color" class="styled" type="button">Reset to default</button>
             </div>
           </div>
           <div>
@@ -171,9 +167,16 @@ template.innerHTML = `
               </field-list>
             </div>
           </div>
+          <div>
+            <div class="dropdown-heading">Actions</div>
+            <div class="dropdown-links">
+              <button class="styled" id="clearchecked" title="Clear checked items">Clear checked</button>
+              <button class="styled" id="deletechecked" title="Delete checked items">Delete checked</button>
+              <button class="styled" id="delete" title="Delete list">Delete list</button>
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+    </dialog-component>
   </div>
 
   <dialog-component title="Add Item" id="newitem-dialog">
@@ -223,7 +226,8 @@ class Element extends HTMLElement {
       this.shadowRoot.getElementById("container").classList.add("noframe")
 
     if (this.hasAttribute("noedit")) {
-      this.shadowRoot.getElementById("bottombar").style.display = "none"
+      this.shadowRoot.getElementById("add").style.display = "none"
+      this.shadowRoot.getElementById("options-button").style.display = "none"
     } else {
       this.shadowRoot.getElementById("add").addEventListener("click", () => this.add())
       this.shadowRoot.getElementById("delete").addEventListener("click", this.delete)
@@ -235,6 +239,12 @@ class Element extends HTMLElement {
         await api.patch(`lists/${this.listId}`, { color: e.target.value })
         this.refreshData()
       })
+      this.shadowRoot.getElementById("reset-color").addEventListener("click", async () => {
+        await api.patch(`lists/${this.listId}`, { color: null })
+        this.shadowRoot.getElementById("options-dialog").shadowRoot.getElementById("cancel").click()
+        this.refreshData(true)
+      })
+      this.shadowRoot.getElementById("options-button").addEventListener("click", () => showDialog(this.shadowRoot.getElementById("options-dialog")))
       this.shadowRoot.getElementById("title-edit").addEventListener("change", async (e) => {
         if (e.target.value == this.list.title) return;
         await api.patch(`lists/${this.listId}`, { title: e.target.value })
@@ -462,13 +472,21 @@ class Element extends HTMLElement {
 
     if (this.hasAttribute("setpagetitle")) setPageTitle(this.list.title)
 
+    let container = this.shadowRoot.getElementById("container")
+    container.style.backgroundColor = this.list.color && !this.hasAttribute("noframe") ? this.list.color : "";
     if (this.list.color && !this.hasAttribute("noframe")) {
-      this.shadowRoot.getElementById("container").style.backgroundColor = this.list.color;
+      let hex = this.list.color.replace("#", "")
+      if (hex.length === 3) hex = [...hex].map(c => c + c).join("")
+      let [r, g, b] = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+      let luminance = [r, g, b].map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0)
+      container.style.color = luminance > .45 ? "#16191b" : "#f3f5f6"
+    } else {
+      container.style.color = ""
     }
     this.shadowRoot.getElementById("title-main").innerText = this.list.title
     this.shadowRoot.getElementById("title-main").setAttribute("ref", `/list/${listId}`)
     this.shadowRoot.getElementById("title-edit").value = this.list.title
-    this.shadowRoot.getElementById("color").value = this.list.color || "#FFFFFF"
+    this.shadowRoot.getElementById("color").value = this.list.color || "#15191c"
 
     if (this.list.keepSorted) {
       for (let l of this.list.items) {
@@ -505,7 +523,8 @@ class Element extends HTMLElement {
 
   refreshView() {
     if (!this.list.rights.includes("w")) {
-      this.shadowRoot.getElementById("bottombar").style.display = "none"
+      this.shadowRoot.getElementById("add").style.display = "none"
+      this.shadowRoot.getElementById("options-button").style.display = "none"
       this.shadowRoot.querySelectorAll(".right-action-buttons").forEach(e => e.style.display = "none")
       this.shadowRoot.querySelectorAll("input").forEach(e => e.setAttribute("disabled", "true"))
 

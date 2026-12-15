@@ -5,7 +5,6 @@ import "../components/action-bar.mjs"
 import "../components/action-bar-item.mjs"
 import "../components/field-ref.mjs"
 import "../components/field.mjs"
-import "../components/action-bar-menu.mjs"
 import {on, off} from "../system/events.mjs"
 import {apiURL, goto, stylesheets} from "../system/core.mjs"
 import "../components/data/list.mjs"
@@ -18,20 +17,24 @@ template.innerHTML = `
         position: relative;
     }
     data-list-component{
-      display: inline-block;
-      margin-top: 10px;
-      margin-left: 10px;
-      max-width: 500px;
-      vertical-align: top;
+      display: block;
+      min-width: 0;
+      margin: 0;
     }
     #lists{
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+      gap: 14px;
+      padding: 14px;
     }
     #filters{margin-top: 5px;}
-    #filters label{user-select: none;}
+    #filters{display:flex;align-items:center;justify-content:space-between;gap:16px;}
+    #filters label{user-select:none;flex:1;width:auto;}
+    #filters label:after{content:none;}
+    #filters input{order:2;flex:0 0 auto;margin:0;}
     div.lists-container{display: none; margin-top: 20px;}
-    div.lists-container h2{margin-bottom: 0px; margin-left: 10px;}
+    div.lists-container h2{margin-bottom: 0px; margin-left: 14px;}
+    #sublists,#archive{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px;padding:14px}
     #graveyard{display: none;}
   </style>  
 
@@ -39,16 +42,9 @@ template.innerHTML = `
       <action-bar-item id="new-btn">New list</action-bar-item>
       <action-bar-item id="refresh-btn">Refresh</action-bar-item>
       <action-bar-item id="goto-views-btn">Table view</action-bar-item>
-      <action-bar-item id="options-menu">
-        <action-bar-menu label="Options">
-          <button id="export-btn">Export</button>
-          <button id="import-btn">Import</button>
-          <div id="filters">
-            <input type="checkbox" id="show-all"></input>
-            <label for="show-all">Show all</label>
-          </div>
-        </action-bar-menu>
-      </action-bar-item>
+      <action-bar-item id="export-btn">Export</action-bar-item>
+      <action-bar-item id="import-btn">Import</action-bar-item>
+      <action-bar-item id="options-btn">Options</action-bar-item>
   </action-bar>
 
   <div id="container">
@@ -85,6 +81,12 @@ template.innerHTML = `
       <textarea id="import-json"></textarea>
     </div>
   </dialog-component>
+  <dialog-component title="Options" id="options-dialog">
+    <div id="filters">
+      <input type="checkbox" id="show-all"></input>
+      <label for="show-all">Show all lists, including sublists and archived</label>
+    </div>
+  </dialog-component>
 `;
 
 class Element extends HTMLElement {
@@ -104,6 +106,17 @@ class Element extends HTMLElement {
     this.shadowRoot.getElementById("refresh-btn").addEventListener("click", e => this.refreshData(e, true))
     this.shadowRoot.getElementById("export-btn").addEventListener("click", this.export)
     this.shadowRoot.getElementById("import-btn").addEventListener("click", this.import)
+    this.showAll = false
+    this.shadowRoot.getElementById("options-btn").addEventListener("click", () => {
+      showDialog(this.shadowRoot.getElementById("options-dialog"), {
+        show: () => { this.shadowRoot.getElementById("show-all").checked = this.showAll },
+        values: () => ({ showAll: this.shadowRoot.getElementById("show-all").checked }),
+        ok: ({ showAll }) => {
+          this.showAll = showAll
+          return this.refreshData(null, true)
+        }
+      })
+    })
     this.shadowRoot.getElementById("goto-views-btn").addEventListener("click", () => goto("/listviews"))
     this.shadowRoot.getElementById('import-type').addEventListener("change", () => {
       let type = this.shadowRoot.getElementById("import-type").value
@@ -119,11 +132,10 @@ class Element extends HTMLElement {
     this.shadowRoot.getElementById("archive").addEventListener("list-deleted", this.refreshData)
     this.shadowRoot.getElementById("archive").addEventListener("list-archived", this.refreshData)
     this.shadowRoot.getElementById("archive").addEventListener("list-added", this.refreshData)
-    this.shadowRoot.getElementById("show-all").addEventListener("click", this.refreshData)
   }
 
   async refreshData(e, force){
-    let showAll = this.shadowRoot.getElementById("show-all").checked
+    let showAll = this.showAll
     let lists = await api.get(showAll ? "lists" : "lists/main")
     if(force !== true && JSON.stringify(this.lists) == JSON.stringify(lists)) return;
     this.lists = lists
