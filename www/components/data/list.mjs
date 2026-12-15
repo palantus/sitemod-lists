@@ -45,7 +45,7 @@ template.innerHTML = `
     }
 
     .item table{border-collapse: collapse;width: 100%;}
-    .item table td:first-child{width: 21px;}
+    .item table td:first-child{width: 21px;padding-right: 7px;}
 
 
     .link {
