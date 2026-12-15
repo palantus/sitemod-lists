@@ -9,6 +9,7 @@ import "../components/field.mjs"
 import "../components/action-bar-menu.mjs"
 import {on, off} from "../system/events.mjs"
 import "../components/data/list.mjs"
+import "../components/data-table.mjs"
 import { showDialog, alertDialog } from "../../components/dialog.mjs"
 
 const template = document.createElement('template');
@@ -21,9 +22,7 @@ template.innerHTML = `
     #choose-lists-lists td:first-child{
       width: 21px;
     }
-    #items-tab tr th{
-      border-bottom: 1px solid gray;
-    }
+
     #items td{vertical-align: top;}
     @media (hover: none) and (pointer: coarse) {
       #items td{padding-top: 3px; padding-bottom: 3px;}
@@ -46,7 +45,7 @@ template.innerHTML = `
   </action-bar>
 
   <div id="container">
-    <table id="items-tab">
+    <data-table><table id="items-tab">
       <thead>
         <tr>
           <th></th>
@@ -57,7 +56,7 @@ template.innerHTML = `
       </thead>
       <tbody id="items">
       </tbody>
-    </table>
+    </table></data-table>
 
     <dialog-component title="Select lists" id="choose-lists-dialog">
       <table>
